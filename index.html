@@ -9,8 +9,9 @@
 * { margin:0; padding:0; box-sizing:border-box; }
 html,body { height:100%; }
 body { background:var(--bg); color:var(--txt); font-family:"Microsoft YaHei","PingFang SC",sans-serif; overflow:hidden; }
-.layout { display:flex; height:100vh; }
-aside { width:256px; flex:none; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+.layout { display:flex; height:100vh; overflow:hidden; }
+aside { width:256px; flex:none; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; transition:margin-left .26s ease; }
+body:not(.side-open) aside { margin-left:-256px; }
 aside .head { padding:16px 18px 12px; border-bottom:1px solid var(--line); }
 aside .head h1 { font-size:15px; }
 aside .head .ver { font-size:11px; color:var(--sub); margin-top:5px; line-height:1.6; }
@@ -42,7 +43,7 @@ main { flex:1; display:flex; flex-direction:column; min-width:0; }
 .hint { display:none; }
 #notePanel { position:fixed; top:54px; right:0; bottom:0; width:400px; background:#171A1F; border-left:1px solid rgba(255,255,255,.08); box-shadow:-12px 0 40px rgba(0,0,0,.4); transform:translateX(100%); transition:transform .28s cubic-bezier(.4,0,.2,1); z-index:60; display:flex; flex-direction:column; }
 #notePanel.open { transform:translateX(0); }
-#btnNote.on { background:var(--blue); color:#fff; border-color:var(--blue); }
+#btnNote.on, #btnSide.on { background:var(--blue); color:#fff; border-color:var(--blue); }
 .np-head { flex:none; display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid rgba(255,255,255,.08); }
 .np-title { flex:1; font-size:14px; font-weight:600; color:var(--txt); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #noteClose { flex:none; width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,.06); color:var(--sub); border:none; cursor:pointer; font-size:15px; }
@@ -142,6 +143,7 @@ body.show-hot #hots .hot { position:absolute; outline:2px dashed rgba(38,111,255
   </aside>
   <main>
     <div class="toolbar">
+      <button id="btnSide" title="展开/收起左侧页面地图">☰ 页面地图</button>
       <button id="btnBack" title="返回上一页（Esc）">← 返回</button>
       <button id="btnRestart" title="从启动页重新演示">⟲ 重新演示</button>
 
@@ -253,6 +255,19 @@ try{ noteOpen = localStorage.getItem('aionlyNoteOpen') !== '0'; }catch(e){}
 if(/[?&]note=1/.test(location.search)) noteOpen = true;
 if(/[?&]note=0/.test(location.search)) noteOpen = false;
 try{ setNote(noteOpen); }catch(e){}
+const sideBtn = document.getElementById('btnSide');
+function setSide(open){
+  document.body.classList.toggle('side-open', open);
+  sideBtn.classList.toggle('on', open);
+  try{ localStorage.setItem('aionlySideOpen', open?'1':'0'); }catch(e){}
+  setTimeout(function(){ try{ if(typeof fit==='function') fit(); }catch(e){} }, 300);
+}
+sideBtn.onclick = ()=> setSide(!document.body.classList.contains('side-open'));
+let sideOpen = false;
+try{ sideOpen = localStorage.getItem('aionlySideOpen') === '1'; }catch(e){}
+if(/[?&]side=1/.test(location.search)) sideOpen = true;
+if(/[?&]side=0/.test(location.search)) sideOpen = false;
+try{ setSide(sideOpen); }catch(e){}
 const failBtn = document.getElementById('btnFailDemo');
 const videoFailBtn = document.getElementById('btnVideoFailDemo');
 const chatFailBtn = document.getElementById('btnChatFailDemo');

@@ -39,8 +39,20 @@ main { flex:1; display:flex; flex-direction:column; min-width:0; }
 .toolbar button.fail.on { background:#ff7a59; border-color:#ff7a59; color:#fff; }
 #crumb { flex:1; text-align:center; font-size:12.5px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #crumb b { color:var(--txt); font-weight:600; }
-.hint { font-size:11.5px; color:var(--sub); max-width:360px; text-align:right; line-height:1.4; }
-.stage { flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+.hint { display:none; }
+#notePanel { position:fixed; top:54px; right:0; bottom:0; width:400px; background:#171A1F; border-left:1px solid rgba(255,255,255,.08); box-shadow:-12px 0 40px rgba(0,0,0,.4); transform:translateX(100%); transition:transform .28s cubic-bezier(.4,0,.2,1); z-index:60; display:flex; flex-direction:column; }
+#notePanel.open { transform:translateX(0); }
+#btnNote.on { background:var(--blue); color:#fff; border-color:var(--blue); }
+.np-head { flex:none; display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid rgba(255,255,255,.08); }
+.np-title { flex:1; font-size:14px; font-weight:600; color:var(--txt); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#noteClose { flex:none; width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,.06); color:var(--sub); border:none; cursor:pointer; font-size:15px; }
+.np-body { flex:1; overflow-y:auto; padding:16px; scrollbar-width:none; -ms-overflow-style:none; }
+.np-body::-webkit-scrollbar { display:none; width:0; height:0; }
+.np-sec { font-size:12px; color:var(--sub); margin:0 0 10px; }
+.np-item { position:relative; padding-left:14px; font-size:13px; color:var(--txt); line-height:1.6; margin-bottom:10px; }
+.np-item:before { content:""; position:absolute; left:2px; top:8px; width:4px; height:4px; border-radius:50%; background:#4C8DFF; }
+.stage { flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; transition:margin-right .26s ease; }
+body.note-open .stage { margin-right:400px; }
 #phone { position:absolute; left:50%; top:50%; width:836px; height:1780px; transform-origin:center center; }
 #bezel { position:absolute; inset:0; background:linear-gradient(145deg, rgba(255,255,255,.28) 0%, rgba(70,73,80,.92) 26%, rgba(24,26,31,.96) 62%, rgba(0,0,0,.65) 100%); border-radius:104px; padding:22px; box-shadow:0 40px 120px rgba(0,0,0,.70), 0 10px 40px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.28), inset 0 0 0 3px rgba(0,0,0,.55); }
 #screenWrap { position:relative; width:804px; height:1748px; border-radius:84px; overflow:hidden; background:#fff; }
@@ -124,7 +136,6 @@ body.show-hot #hots .hot { position:absolute; outline:2px dashed rgba(38,111,255
   <aside>
     <div class="head">
       <h1>Aionly App · 交互原型</h1>
-<div class="ver">v0.12.17 · 87 页 · 真机实操重绘<br>iPhone 17 Pro · 402×874 pt（@2x 渲染）<br>页面内元素均可点击操作（打字、发送、切换、弹窗）</div>
     </div>
     <div class="nav" id="nav"></div>
     <label class="nav-foot"><input type="checkbox" id="nav-show-hidden"> 显示静态快照 <span class="nav-foot-n" id="nav-hidden-n"></span></label>
@@ -134,9 +145,14 @@ body.show-hot #hots .hot { position:absolute; outline:2px dashed rgba(38,111,255
       <button id="btnBack" title="返回上一页（Esc）">← 返回</button>
       <button id="btnRestart" title="从启动页重新演示">⟲ 重新演示</button>
 
-      <div id="crumb"></div>
+      <div style="flex:1"></div>
       <button id="btnHot" title="高亮本页可交互区域">🔲 热区</button>
+      <button id="btnNote" title="查看本页交互说明">📄 说明</button>
       <span class="hint" id="hintTxt"></span>
+    </div>
+    <div id="notePanel">
+      <div class="np-head"><div class="np-title" id="noteTitle"></div><button id="noteClose" title="关闭">×</button></div>
+      <div class="np-body" id="noteBody"></div>
     </div>
     <div class="stage" id="stage">
     <div id="demoDock">
@@ -209,6 +225,34 @@ let pendingPageToast = null;
 const navEl = document.getElementById('nav');
 const crumbEl = document.getElementById('crumb');
 const hintEl = document.getElementById('hintTxt');
+const noteBtn = document.getElementById('btnNote');
+const notePanel = document.getElementById('notePanel');
+const noteTitle = document.getElementById('noteTitle');
+const noteBody = document.getElementById('noteBody');
+function paintNote(){
+  try{ if(!current) return; }catch(e){ return; }
+  noteTitle.textContent = current;
+  noteBody.innerHTML = '';
+  const sec=document.createElement('div'); sec.className='np-sec'; sec.textContent='可点击交互 / 说明'; noteBody.appendChild(sec);
+  const parts=(HINTS[current]||'').split(/[;；]/).map(s=>s.trim()).filter(Boolean);
+  if(!parts.length){ const d=document.createElement('div'); d.className='np-item'; d.textContent='本页暂无说明'; noteBody.appendChild(d); return; }
+  parts.forEach(p=>{ const d=document.createElement('div'); d.className='np-item'; d.textContent=p; noteBody.appendChild(d); });
+}
+function setNote(open){
+  document.body.classList.toggle('note-open', open);
+  notePanel.classList.toggle('open', open);
+  noteBtn.classList.toggle('on', open);
+  try{ localStorage.setItem('aionlyNoteOpen', open?'1':'0'); }catch(e){}
+  if(open) paintNote();
+  setTimeout(function(){ try{ if(typeof fit==='function') fit(); }catch(e){} }, 300);
+}
+noteBtn.onclick = ()=> setNote(!notePanel.classList.contains('open'));
+document.getElementById('noteClose').onclick = ()=> setNote(false);
+let noteOpen = true;
+try{ noteOpen = localStorage.getItem('aionlyNoteOpen') !== '0'; }catch(e){}
+if(/[?&]note=1/.test(location.search)) noteOpen = true;
+if(/[?&]note=0/.test(location.search)) noteOpen = false;
+try{ setNote(noteOpen); }catch(e){}
 const failBtn = document.getElementById('btnFailDemo');
 const videoFailBtn = document.getElementById('btnVideoFailDemo');
 const chatFailBtn = document.getElementById('btnChatFailDemo');
@@ -341,8 +385,9 @@ function render(id, dir){
   // 通过 hash/画廊直达某个静态快照页时，该页在侧栏临时显示（CSS：.snap.on），保证有高亮项
   const act=document.querySelector('.nav-item.on'); if(act) act.scrollIntoView({block:'nearest'});
   const mod=(ORDER.find(p=>p.id===id)||{}).mod||'';
-  crumbEl.innerHTML = mod+' / <b>'+id+'</b> · 第 '+hist.length+' 步';
+  if(crumbEl) crumbEl.innerHTML = mod+' / <b>'+id+'</b> · 第 '+hist.length+' 步';
   hintEl.textContent = HINTS[id]||'';
+  if(notePanel && notePanel.classList.contains('open')) paintNote();
 }
 
 function buildHots(id){
